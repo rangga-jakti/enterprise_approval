@@ -58,6 +58,77 @@ jobs:
           pip install -r requirements.txt
           pip install pytest-timeout
 
+      - name: Create test database tables
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql -h localhost -U postgres -d enterprise_approval_test -c "
+            CREATE TYPE userrole AS ENUM ('ADMIN', 'MANAGER', 'FINANCE', 'EMPLOYEE');
+            CREATE TYPE userstatus AS ENUM ('ACTIVE', 'INACTIVE');
+            CREATE TABLE users (
+                id SERIAL PRIMARY KEY,
+                email VARCHAR(255) NOT NULL UNIQUE,
+                password_hash VARCHAR(255) NOT NULL,
+                full_name VARCHAR(255) NOT NULL,
+                role userrole NOT NULL DEFAULT 'EMPLOYEE',
+                status userstatus NOT NULL DEFAULT 'ACTIVE',
+                department VARCHAR(100),
+                created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+                updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+            );
+            CREATE INDEX ix_users_email ON users(email);
+
+            CREATE TYPE requeststatus AS ENUM ('DRAFT','SUBMITTED','MANAGER_REVIEW','FINANCE_REVIEW','APPROVED','REJECTED','CANCELLED');
+            CREATE TYPE requestcategory AS ENUM ('PROCUREMENT','TRAVEL','REIMBURSEMENT','BUDGET','OTHER');
+            CREATE TABLE requests (
+                id SERIAL PRIMARY KEY,
+                title VARCHAR(255) NOT NULL,
+                description TEXT NOT NULL,
+                category requestcategory NOT NULL DEFAULT 'OTHER',
+                amount NUMERIC(15,2),
+                status requeststatus NOT NULL DEFAULT 'DRAFT',
+                notes TEXT,
+                requester_id INTEGER NOT NULL REFERENCES users(id),
+                submitted_at TIMESTAMPTZ,
+                approved_at TIMESTAMPTZ,
+                rejected_at TIMESTAMPTZ,
+                cancelled_at TIMESTAMPTZ,
+                created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+                updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+            );
+            CREATE INDEX ix_requests_status ON requests(status);
+            CREATE INDEX ix_requests_requester_id ON requests(requester_id);
+
+            CREATE TYPE approvalaction AS ENUM ('APPROVE','REJECT');
+            CREATE TABLE approvals (
+                id SERIAL PRIMARY KEY,
+                request_id INTEGER NOT NULL REFERENCES requests(id) ON DELETE CASCADE,
+                approver_id INTEGER NOT NULL REFERENCES users(id),
+                action approvalaction NOT NULL,
+                stage VARCHAR(50) NOT NULL,
+                comment TEXT,
+                created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+                updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+            );
+            CREATE INDEX ix_approvals_request_id ON approvals(request_id);
+
+            CREATE TABLE audit_logs (
+                id SERIAL PRIMARY KEY,
+                user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+                action VARCHAR(100) NOT NULL,
+                resource_type VARCHAR(50) NOT NULL,
+                resource_id INTEGER,
+                description TEXT NOT NULL,
+                extra_data TEXT,
+                ip_address VARCHAR(45),
+                created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+                updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+            );
+            CREATE INDEX ix_audit_logs_user_id ON audit_logs(user_id);
+            CREATE INDEX ix_audit_logs_action ON audit_logs(action);
+            CREATE INDEX ix_audit_logs_resource_type ON audit_logs(resource_type);
+          "
+
       - name: Run tests
         run: |
           pytest tests/ -v --timeout=60 --no-header -p no:warnings
