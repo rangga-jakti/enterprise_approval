@@ -1,116 +1,62 @@
-# Enterprise Approval System
+# Enterprise Approval
 
-REST API untuk manajemen pengajuan dan persetujuan di perusahaan.
+A Flask based approval workflow system for internal requests. It covers
+users and authentication, approval requests, multi step workflows, an audit
+trail, notifications, and a dashboard, with Celery for background work and
+Docker Compose for local runs.
 
-## Stack
+## Features
 
-- **Python 3.12** + **Flask 3.0**
-- **PostgreSQL 16** — database utama
-- **Redis 7** — cache & message broker
-- **Celery** — async task (notifikasi email)
-- **JWT** — authentication
-- **Docker** — containerization
+- Authentication and user management (`app/auth`, `app/users`)
+- Approval requests and workflow steps (`app/requests`, `app/approvals`,
+  `app/workflows`)
+- Audit trail for approval decisions (`app/audit`)
+- Notifications for pending and decided requests (`app/notifications`)
+- Dashboard and health endpoint (`app/dashboard`, `app/health.py`)
+- Database migrations (`migrations`) and background tasks (`celery_app.py`)
 
-## Struktur Project
+## Quick start
 
-```
-enterprise-approval/
-├── app/
-│   ├── core/               # Extensions, base model, response helpers
-│   ├── auth/               # Login, register, logout, JWT
-│   ├── users/              # User management, role assignment
-│   ├── requests/           # Pengajuan CRUD
-│   ├── approvals/          # Approval actions
-│   ├── workflows/          # Workflow engine
-│   ├── notifications/      # Email notifications (Celery tasks)
-│   └── audit/              # Audit log
-├── tests/
-│   ├── unit/
-│   └── integration/
-├── migrations/             # Alembic migrations
-├── config.py
-├── run.py
-├── celery_app.py
-├── Dockerfile
-└── docker-compose.yml
-```
-
-## Cara Jalankan
-
-### Dengan Docker (recommended)
+Copy the example environment file and fill in your own local values. Never
+commit a real `.env` file.
 
 ```bash
 cp .env.example .env
-# Edit .env sesuai kebutuhan
-
-docker-compose up --build
+docker compose up --build
 ```
 
-App berjalan di: http://localhost:5000
-
-### Manual (tanpa Docker)
+Or run it directly with Python:
 
 ```bash
-python -m venv venv
-source venv/bin/activate  # Windows: venv\Scripts\activate
-
+python -m venv .venv
 pip install -r requirements.txt
-cp .env.example .env
-
-flask db upgrade
 python run.py
 ```
 
-## API Endpoints
+The API listens on http://localhost:5000 once it is running.
 
-```
-GET  /health                          Health check
-
-POST /api/v1/auth/login               Login
-POST /api/v1/auth/register            Register
-POST /api/v1/auth/logout              Logout
-POST /api/v1/auth/refresh             Refresh token
-
-GET  /api/v1/users                    List users (admin)
-GET  /api/v1/users/{id}               Detail user
-
-GET  /api/v1/requests                 List pengajuan
-POST /api/v1/requests                 Buat pengajuan
-GET  /api/v1/requests/{id}            Detail pengajuan
-PUT  /api/v1/requests/{id}            Edit pengajuan
-DEL  /api/v1/requests/{id}            Cancel pengajuan
-
-POST /api/v1/requests/{id}/approve    Approve
-POST /api/v1/requests/{id}/reject     Reject
-
-GET  /api/v1/audit-logs               Audit log
-GET  /api/v1/dashboard                Statistik dashboard
-```
-
-## Approval Workflow
-
-```
-Draft → Submitted → Manager Approval → Finance Approval → Approved
-                                    ↘                   ↘
-                                    Rejected            Rejected
-```
-
-## Testing
+## Tests
 
 ```bash
-pytest
-pytest --cov=app --cov-report=html  # dengan coverage report
+python -m pytest -q
 ```
 
-## Roadmap
+The test environment file `.env.test` must only ever contain dummy values.
+`tests/test_env_examples_are_dummy.py` enforces that in CI: any secret,
+password, token, or key value in `.env.test` or `.env.example` has to look
+like a placeholder, not a real credential.
 
-- [x] Phase 1: Flask + PostgreSQL + Docker setup
-- [ ] Phase 2: Login + JWT
-- [ ] Phase 3: User + Role (RBAC)
-- [ ] Phase 4: Request CRUD
-- [ ] Phase 5: Approval actions
-- [ ] Phase 6: Workflow engine
-- [ ] Phase 7: Audit log
-- [ ] Phase 8: Email notifications (Celery)
-- [ ] Phase 9: Testing (unit + integration)
-- [ ] Phase 10: Docker + GitHub Actions CI/CD
+## Project layout
+
+```text
+app/            application package, one module per concern
+migrations/     database migrations
+tests/          unit and integration tests
+config.py       configuration loaded from environment variables
+celery_app.py   background task worker entry point
+run.py          local development entry point
+```
+
+## License
+
+MIT. See [LICENSE](LICENSE).
