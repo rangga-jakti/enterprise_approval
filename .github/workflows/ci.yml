@@ -58,6 +58,12 @@ jobs:
           pip install -r requirements.txt
           pip install pytest-timeout
 
+      - name: Syntax check (compileall)
+        run: python -m compileall -q app tests run.py celery_app.py config.py
+
+      - name: Example env files are dummy
+        run: python -m pytest tests/test_env_examples_are_dummy.py -q -p no:cacheprovider
+
       - name: Create test database tables
         env:
           PGPASSWORD: postgres
